@@ -86,7 +86,7 @@ And set `"command": "octoforge-mcp"` directly in your agent's MCP configuration.
 
 ---
 
-## Local Development & Publishing
+## Local Development
 
 ```bash
 # Install dependencies
@@ -102,16 +102,7 @@ GITHUB_TOKEN=ghp_... GITHUB_OWNER=your-user npm start
 # Verification
 npm run typecheck  # tsc --noEmit
 npm test           # Test suite (tests/mcp.test.ts)
-npm pack --dry-run # Inspect exact files included in the npm tarball
 ```
-
-### Publishing to npm
-1. Add the `NPM_TOKEN` secret to your GitHub repository (`Settings → Secrets and variables → Actions`) and push a semantic version tag (`git tag v1.0.0 && git push origin v1.0.0`) to publish automatically via `.github/workflows/publish.yml`.
-2. Or publish manually from your machine:
-   ```bash
-   npm login
-   npm publish --access public
-   ```
 
 ---
 
