@@ -30,9 +30,55 @@ A secure, idempotent **Model Context Protocol (MCP)** server over `stdio` writte
 
 ## Installation in Any MCP Agent (No Repo Clone Required)
 
-### Option 1: Via npm (Recommended)
+> **Important:** Running `npm install octoforge-mcp` only downloads the package into `node_modules/` — it does **not** register the server in your AI agent. Use your agent's one-line MCP registration command or config file below, then restart/open a new session so the agent loads the 12 tools.
 
-Add this entry to your MCP client configuration (Claude Desktop, Cursor, Windsurf, VS Code, Antigravity, Claude Code, etc.):
+### OpenAI Codex CLI (One Command)
+
+```bash
+codex mcp add octoforge-mcp \
+  --env GITHUB_TOKEN=github_pat_... \
+  --env GITHUB_OWNER=your-user-or-org \
+  -- npx -y octoforge-mcp
+```
+
+Verify with `codex mcp list` and start a new Codex session.
+
+### Claude Code (One Command)
+
+```bash
+claude mcp add -s user \
+  -e GITHUB_TOKEN=github_pat_... \
+  -e GITHUB_OWNER=your-user-or-org \
+  octoforge-mcp -- npx -y octoforge-mcp
+```
+
+*(Use `-s local` instead of `-s user` to register only for the current project.)*
+
+### Google Antigravity (`agy` CLI) (One Command)
+
+```bash
+agy mcp add \
+  --env GITHUB_TOKEN=github_pat_... \
+  --env GITHUB_OWNER=your-user-or-org \
+  octoforge-mcp -- npx -y octoforge-mcp
+```
+
+### VS Code / GitHub Copilot (One Command)
+
+```bash
+code --add-mcp '{"name":"octoforge-mcp","command":"npx","args":["-y","octoforge-mcp"],"env":{"GITHUB_TOKEN":"github_pat_...","GITHUB_OWNER":"your-user-or-org"}}'
+```
+
+### Claude Desktop, Cursor, and Windsurf (JSON Config)
+
+Add the following entry to your agent's MCP configuration file, then restart the app:
+
+- **Claude Desktop:**
+  - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+  - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+  - Linux: `~/.config/Claude/claude_desktop_config.json`
+- **Cursor:** `~/.cursor/mcp.json` *(global)* or `.cursor/mcp.json` *(project — do not commit tokens)*
+- **Windsurf:** `~/.codeium/windsurf/mcp_config.json`
 
 ```json
 {
@@ -49,30 +95,19 @@ Add this entry to your MCP client configuration (Claude Desktop, Cursor, Windsur
 }
 ```
 
-You can also install it globally:
+### Global CLI Install (Optional)
+
+If you prefer not to use `npx`, install globally once:
 
 ```bash
 npm install -g octoforge-mcp
 ```
 
-And set `"command": "octoforge-mcp"` directly in your agent's MCP configuration.
+Then replace `"command": "npx", "args": ["-y", "octoforge-mcp"]` with `"command": "octoforge-mcp"`.
 
-### Option 2: Directly from GitHub (Before npm Publishing)
+### Directly from GitHub (Without npm)
 
-```json
-{
-  "mcpServers": {
-    "octoforge-mcp": {
-      "command": "npx",
-      "args": ["-y", "github:AldairBL/octoforge-mcp-server"],
-      "env": {
-        "GITHUB_TOKEN": "github_pat_...",
-        "GITHUB_OWNER": "your-user-or-org"
-      }
-    }
-  }
-}
-```
+Replace `octoforge-mcp` with `github:AldairBL/octoforge-mcp-server` in any of the commands or configs above (for example, `npx -y github:AldairBL/octoforge-mcp-server`).
 
 ---
 
