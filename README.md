@@ -17,14 +17,23 @@ A secure, idempotent **Model Context Protocol (MCP)** server over `stdio` writte
 
 ## Requirements
 
-- **Node.js** 20+ (ESM `"type": "module"`).
-- A **GitHub Fine-grained Personal Access Token (PAT)** with read/write permissions for:
-  - `Pull requests`
-  - `Actions`
-  - `Issues`
-  - `Administration`
-  - `Variables` / `Secrets`
-  - `Contents`
+- **Node.js** 20+ (includes `npx`, ESM `"type": "module"`).
+- Your own **GitHub Fine-grained Personal Access Token (PAT)**.
+
+### Creating Your GitHub Fine-grained PAT
+
+1. Open **[GitHub → New Fine-grained Personal Access Token](https://github.com/settings/personal-access-tokens/new)** *(or go to GitHub `Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token`)*.
+2. Set **Resource owner** to your GitHub username or organization.
+3. Under **Repository access**, select **All repositories** *(required if you plan to create new repositories via Blueprints; choose "Only select repositories" if you only want to operate existing repos)*.
+4. Under **Permissions → Repository permissions**, add and set these 6 permissions to **`Read and write`** *(note: GitHub defaults newly added permissions to `Read-only` — make sure to switch each one to `Read and write`)*:
+   - **Actions:** `Read and write` *(workflow runs, job logs, re-run failed jobs)*
+   - **Administration:** `Read and write` *(repository creation, collaborators, branch protection)*
+   - **Contents:** `Read and write` *(base files and deleting source branches after merge)*
+   - **Issues:** `Read and write` *(issues, labels, milestones)*
+   - **Pull requests:** `Read and write` *(create, inspect, and merge PRs)*
+   - **Variables:** `Read and write` *(GitHub Actions repository variables)*
+   - **Metadata:** `Read-only` *(selected automatically)*
+5. Click **Generate token** and copy the `github_pat_...` token (it is only shown once).
 
 ---
 
@@ -34,24 +43,27 @@ A secure, idempotent **Model Context Protocol (MCP)** server over `stdio` writte
 
 ### Quick Auto-Install (Single Universal Command)
 
-Install directly into one agent, multiple agents, or **all detected agents** on your machine. When run interactively, `GITHUB_TOKEN` is prompted securely (hidden input, not saved to shell history):
+Install directly into one agent, multiple agents, or **all detected agents** on your machine using your own GitHub username/org. When run interactively, `GITHUB_TOKEN` is prompted securely with hidden input (not saved to shell history) and stored strictly locally in your agent's configuration:
 
 ```bash
-# Auto-detect and install in all supported agents installed on your machine
-npx -y octoforge-mcp install --all
+# Auto-detect and install in all supported agents on your machine
+npx -y octoforge-mcp@latest install --all --owner your-github-user
 
 # Or target specific agents
-npx -y octoforge-mcp install codex
-npx -y octoforge-mcp install claude-code antigravity vscode --owner your-user-or-org
-npx -y octoforge-mcp install claude-desktop cursor windsurf
+npx -y octoforge-mcp@latest install codex --owner your-github-user
+npx -y octoforge-mcp@latest install claude-code antigravity vscode --owner your-github-user
+npx -y octoforge-mcp@latest install claude-desktop cursor windsurf --owner your-github-user
 
 # Preview without making changes (token is always redacted)
-npx -y octoforge-mcp install --all --dry-run
+npx -y octoforge-mcp@latest install --all --dry-run
 ```
 
 Supported agent names: `codex`, `claude-code` (`claude`), `antigravity` (`agy`), `vscode` (`code`), `claude-desktop`, `cursor`, `windsurf`.
 
 > For JSON-configured desktop apps (`claude-desktop`, `cursor`, `windsurf`), the installer performs an atomic merge that preserves existing MCP servers and sets `0600` permissions on POSIX systems.
+
+After installing, restart your agent (or open a new session) and test with a prompt such as:
+> *"Use `github_get_repo_context` on my repository `my-repo`."*
 
 ---
 
@@ -132,7 +144,31 @@ Then replace `"command": "npx", "args": ["-y", "octoforge-mcp"]` with `"command"
 
 ### Directly from GitHub (Without npm)
 
-Replace `octoforge-mcp` with `github:AldairBL/octoforge-mcp-server` in any of the commands or configs above (for example, `npx -y github:AldairBL/octoforge-mcp-server`).
+If you want to run the server directly from GitHub instead of the npm registry, use `github:AldairBL/octoforge-mcp-server` as the `npx` target:
+
+```bash
+# OpenAI Codex CLI
+codex mcp add octoforge-mcp \
+  --env GITHUB_TOKEN=github_pat_... \
+  --env GITHUB_OWNER=your-github-user \
+  -- npx -y github:AldairBL/octoforge-mcp-server
+
+# Claude Code
+claude mcp add octoforge-mcp -s user \
+  -e GITHUB_TOKEN=github_pat_... \
+  -e GITHUB_OWNER=your-github-user \
+  -- npx -y github:AldairBL/octoforge-mcp-server
+
+# Google Antigravity
+agy mcp add \
+  --env GITHUB_TOKEN=github_pat_... \
+  --env GITHUB_OWNER=your-github-user \
+  octoforge-mcp -- npx -y github:AldairBL/octoforge-mcp-server
+```
+
+For JSON-configured agents (Claude Desktop, Cursor, Windsurf), replace `"args": ["-y", "octoforge-mcp"]` with `"args": ["-y", "github:AldairBL/octoforge-mcp-server"]`.
+
+> **Note:** Running directly from GitHub is slower on first start because `npm` fetches the repository and compiles TypeScript via `prepare`. For daily use, installing from npm (`npx -y octoforge-mcp`) is faster since it ships precompiled JavaScript.
 
 ---
 
