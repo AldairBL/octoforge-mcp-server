@@ -71,10 +71,10 @@ Verify with `codex mcp list` and start a new Codex session.
 #### Claude Code
 
 ```bash
-claude mcp add -s user \
+claude mcp add octoforge-mcp -s user \
   -e GITHUB_TOKEN=github_pat_... \
   -e GITHUB_OWNER=your-user-or-org \
-  octoforge-mcp -- npx -y octoforge-mcp
+  -- npx -y octoforge-mcp
 ```
 
 *(Use `-s local` instead of `-s user` to register only for the current project.)*

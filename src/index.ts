@@ -13,7 +13,7 @@ import { registerBlueprintTools } from "./tools/blueprints.js";
 import { registerPullRequestTools } from "./tools/pullRequests.js";
 import { registerRepoContextTools } from "./tools/repoContext.js";
 
-export const SERVER_VERSION = "1.1.0";
+export const SERVER_VERSION = "1.1.1";
 
 export function createGitHubMcpServer(
   octokit: Octokit,

@@ -178,6 +178,8 @@ describe("octoforge-mcp install CLI", () => {
             c.cmd === "claude" &&
             c.args[0] === "mcp" &&
             c.args[1] === "add" &&
+            c.args[2] === "octoforge-mcp" &&
+            c.args.indexOf("octoforge-mcp") < c.args.indexOf("-e") &&
             c.args.includes("-s") &&
             c.args.includes("user")
         )
