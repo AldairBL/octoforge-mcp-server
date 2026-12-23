@@ -7,10 +7,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { Octokit } from "@octokit/rest";
 import type { AppConfig } from "./helpers.js";
+import { getInstallHelpText, runInstallCli } from "./install.js";
 import { registerActionTools } from "./tools/actions.js";
 import { registerBlueprintTools } from "./tools/blueprints.js";
 import { registerPullRequestTools } from "./tools/pullRequests.js";
 import { registerRepoContextTools } from "./tools/repoContext.js";
+
+export const SERVER_VERSION = "1.1.0";
 
 export function createGitHubMcpServer(
   octokit: Octokit,
@@ -18,7 +21,7 @@ export function createGitHubMcpServer(
 ): McpServer {
   const server = new McpServer({
     name: "octoforge-mcp",
-    version: "1.0.0",
+    version: SERVER_VERSION,
   });
 
   registerPullRequestTools(server, octokit, config);
@@ -48,7 +51,19 @@ export function loadConfigFromEnv(
   };
 }
 
-async function main(): Promise<void> {
+function printRootHelp(): void {
+  process.stdout.write(`octoforge-mcp v${SERVER_VERSION}
+
+Usage:
+  octoforge-mcp                           Start the MCP server over stdio (requires GITHUB_TOKEN)
+  octoforge-mcp install [agent...] [opts] Register octoforge-mcp in AI agents automatically
+  octoforge-mcp --version                 Print version
+  octoforge-mcp --help                    Show this help message
+
+${getInstallHelpText()}`);
+}
+
+async function runServer(): Promise<void> {
   let config: AppConfig;
   try {
     config = loadConfigFromEnv(process.env);
@@ -67,6 +82,35 @@ async function main(): Promise<void> {
   console.error(
     `[octoforge-mcp] Server running on stdio (runsDir=${config.runsDir}, defaultOwner=${config.defaultOwner ?? "<none>"})`
   );
+}
+
+async function main(): Promise<void> {
+  const cliArgs = process.argv.slice(2);
+  const firstArg = cliArgs[0];
+
+  if (firstArg === "install") {
+    const exitCode = await runInstallCli(cliArgs.slice(1));
+    process.exit(exitCode);
+  }
+
+  if (firstArg === "--help" || firstArg === "-h") {
+    printRootHelp();
+    process.exit(0);
+  }
+
+  if (firstArg === "--version" || firstArg === "-v") {
+    process.stdout.write(`${SERVER_VERSION}\n`);
+    process.exit(0);
+  }
+
+  if (firstArg !== undefined) {
+    console.error(
+      `[octoforge-mcp] Unknown command "${firstArg}". Run "octoforge-mcp --help" for usage.`
+    );
+    process.exit(1);
+  }
+
+  await runServer();
 }
 
 function isDirectEntryPoint(): boolean {

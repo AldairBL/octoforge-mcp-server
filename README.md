@@ -30,9 +30,34 @@ A secure, idempotent **Model Context Protocol (MCP)** server over `stdio` writte
 
 ## Installation in Any MCP Agent (No Repo Clone Required)
 
-> **Important:** Running `npm install octoforge-mcp` only downloads the package into `node_modules/` — it does **not** register the server in your AI agent. Use your agent's one-line MCP registration command or config file below, then restart/open a new session so the agent loads the 12 tools.
+> **Important:** Running `npm install octoforge-mcp` only downloads the package into `node_modules/` — it does **not** register the server in your AI agent. Use the built-in installer below (or your agent's native command), then restart or open a new session so the agent loads the 12 tools.
 
-### OpenAI Codex CLI (One Command)
+### Quick Auto-Install (Single Universal Command)
+
+Install directly into one agent, multiple agents, or **all detected agents** on your machine. When run interactively, `GITHUB_TOKEN` is prompted securely (hidden input, not saved to shell history):
+
+```bash
+# Auto-detect and install in all supported agents installed on your machine
+npx -y octoforge-mcp install --all
+
+# Or target specific agents
+npx -y octoforge-mcp install codex
+npx -y octoforge-mcp install claude-code antigravity vscode --owner your-user-or-org
+npx -y octoforge-mcp install claude-desktop cursor windsurf
+
+# Preview without making changes (token is always redacted)
+npx -y octoforge-mcp install --all --dry-run
+```
+
+Supported agent names: `codex`, `claude-code` (`claude`), `antigravity` (`agy`), `vscode` (`code`), `claude-desktop`, `cursor`, `windsurf`.
+
+> For JSON-configured desktop apps (`claude-desktop`, `cursor`, `windsurf`), the installer performs an atomic merge that preserves existing MCP servers and sets `0600` permissions on POSIX systems.
+
+---
+
+### Manual / Native Per-Agent Commands
+
+#### OpenAI Codex CLI
 
 ```bash
 codex mcp add octoforge-mcp \
@@ -43,7 +68,7 @@ codex mcp add octoforge-mcp \
 
 Verify with `codex mcp list` and start a new Codex session.
 
-### Claude Code (One Command)
+#### Claude Code
 
 ```bash
 claude mcp add -s user \
@@ -54,7 +79,7 @@ claude mcp add -s user \
 
 *(Use `-s local` instead of `-s user` to register only for the current project.)*
 
-### Google Antigravity (`agy` CLI) (One Command)
+#### Google Antigravity (`agy` CLI)
 
 ```bash
 agy mcp add \
@@ -63,13 +88,13 @@ agy mcp add \
   octoforge-mcp -- npx -y octoforge-mcp
 ```
 
-### VS Code / GitHub Copilot (One Command)
+#### VS Code / GitHub Copilot
 
 ```bash
 code --add-mcp '{"name":"octoforge-mcp","command":"npx","args":["-y","octoforge-mcp"],"env":{"GITHUB_TOKEN":"github_pat_...","GITHUB_OWNER":"your-user-or-org"}}'
 ```
 
-### Claude Desktop, Cursor, and Windsurf (JSON Config)
+#### Claude Desktop, Cursor, and Windsurf (JSON Config)
 
 Add the following entry to your agent's MCP configuration file, then restart the app:
 
