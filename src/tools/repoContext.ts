@@ -1,0 +1,108 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { Octokit } from "@octokit/rest";
+import { z } from "zod";
+import {
+  formatErrorResult,
+  formatJsonResult,
+  resolveOwner,
+  type AppConfig,
+} from "../helpers.js";
+
+export function registerRepoContextTools(
+  server: McpServer,
+  octokit: Octokit,
+  config: AppConfig
+): void {
+  server.registerTool(
+    "github_get_repo_context",
+    {
+      description:
+        "Get repository metadata (URLs, default branch) and optionally open issues (excluding Pull Requests).",
+      inputSchema: {
+        repo: z.string().min(1).describe("Repository name"),
+        owner: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("Repository owner (defaults to GITHUB_OWNER)"),
+        include_issues: z
+          .boolean()
+          .default(true)
+          .describe("Whether to include open issues in the response"),
+        issue_limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .default(20)
+          .describe("Maximum number of open issues to return"),
+      },
+    },
+    async ({ repo, owner, include_issues, issue_limit }) => {
+      try {
+        const resolvedOwner = resolveOwner(owner, config.defaultOwner);
+        const { data: repoData } = await octokit.repos.get({
+          owner: resolvedOwner,
+          repo,
+        });
+
+        const openIssues: Array<{
+          number: number;
+          title: string;
+          state: string;
+          url: string;
+          labels: string[];
+          assignees: string[];
+          created_at: string;
+        }> = [];
+
+        if (include_issues) {
+          let page = 1;
+          const perPage = Math.min(100, Math.max(issue_limit * 2, 30));
+          while (openIssues.length < issue_limit) {
+            const { data: items } = await octokit.issues.listForRepo({
+              owner: resolvedOwner,
+              repo,
+              state: "open",
+              per_page: perPage,
+              page,
+            });
+            if (items.length === 0) break;
+
+            for (const item of items) {
+              if (item.pull_request) continue;
+              openIssues.push({
+                number: item.number,
+                title: item.title,
+                state: item.state,
+                url: item.html_url,
+                labels: item.labels
+                  .map((l) => (typeof l === "string" ? l : l.name ?? ""))
+                  .filter(Boolean),
+                assignees: (item.assignees ?? []).map((a) => a.login),
+                created_at: item.created_at,
+              });
+              if (openIssues.length >= issue_limit) break;
+            }
+
+            if (items.length < perPage) break;
+            page += 1;
+          }
+        }
+
+        return formatJsonResult({
+          full_name: repoData.full_name,
+          description: repoData.description,
+          private: repoData.private,
+          html_url: repoData.html_url,
+          clone_url: repoData.clone_url,
+          ssh_url: repoData.ssh_url,
+          default_branch: repoData.default_branch,
+          open_issues: openIssues,
+        });
+      } catch (err) {
+        return formatErrorResult(err);
+      }
+    }
+  );
+}

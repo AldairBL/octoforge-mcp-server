@@ -1,0 +1,270 @@
+# `octoforge-mcp`
+
+A secure, idempotent **Model Context Protocol (MCP)** server over `stdio` written in TypeScript for operating GitHub repositories, Pull Requests, GitHub Actions CI/CD, and resumable blueprint-based project provisioning.
+
+---
+
+## Purpose & Scope
+
+`octoforge-mcp` exposes **exactly 12 focused tools** organized into 4 functional categories to automate GitHub engineering workflows safely, predictably, and idempotently.
+
+### Explicitly Out of Scope
+- Direct Git or manual branch operations (`push`, manual branch creation/deletion, reading arbitrary repository files).
+- Commenting on, approving, or requesting changes on Pull Requests.
+- Triggering manual workflows (`workflow_dispatch`). Only re-running failed or cancelled jobs is permitted.
+
+---
+
+## Requirements
+
+- **Node.js** 20+ (ESM `"type": "module"`).
+- A **GitHub Fine-grained Personal Access Token (PAT)** with read/write permissions for:
+  - `Pull requests`
+  - `Actions`
+  - `Issues`
+  - `Administration`
+  - `Variables` / `Secrets`
+  - `Contents`
+
+---
+
+## Installation in Any MCP Agent (No Repo Clone Required)
+
+### Option 1: Via npm (Recommended)
+
+Add this entry to your MCP client configuration (Claude Desktop, Cursor, Windsurf, VS Code, Antigravity, Claude Code, etc.):
+
+```json
+{
+  "mcpServers": {
+    "octoforge-mcp": {
+      "command": "npx",
+      "args": ["-y", "octoforge-mcp"],
+      "env": {
+        "GITHUB_TOKEN": "github_pat_...",
+        "GITHUB_OWNER": "your-user-or-org"
+      }
+    }
+  }
+}
+```
+
+You can also install it globally:
+
+```bash
+npm install -g octoforge-mcp
+```
+
+And set `"command": "octoforge-mcp"` directly in your agent's MCP configuration.
+
+### Option 2: Directly from GitHub (Before npm Publishing)
+
+```json
+{
+  "mcpServers": {
+    "octoforge-mcp": {
+      "command": "npx",
+      "args": ["-y", "github:AldairBL/octoforge-mcp-server"],
+      "env": {
+        "GITHUB_TOKEN": "github_pat_...",
+        "GITHUB_OWNER": "your-user-or-org"
+      }
+    }
+  }
+}
+```
+
+---
+
+## Environment Variables
+
+| Variable | Required | Default | Description |
+| :--- | :---: | :--- | :--- |
+| `GITHUB_TOKEN` | Yes | — | GitHub Fine-grained PAT. If missing, the server writes an error to `stderr` and exits with code `1`. |
+| `GITHUB_OWNER` | No* | — | Default GitHub user or organization. Required if `owner` is not passed on each tool call. |
+| `RUNS_DIR` | No | `~/.octoforge-mcp/runs` | Local directory used for atomic JSON persistence of blueprint runs (`{run_id}.json`). |
+
+---
+
+## Local Development & Publishing
+
+```bash
+# Install dependencies
+npm install
+
+# Run directly from TypeScript
+GITHUB_TOKEN=ghp_... GITHUB_OWNER=your-user npm run dev
+
+# Build and run compiled JS binary
+npm run build
+GITHUB_TOKEN=ghp_... GITHUB_OWNER=your-user npm start
+
+# Verification
+npm run typecheck  # tsc --noEmit
+npm test           # Test suite (tests/mcp.test.ts)
+npm pack --dry-run # Inspect exact files included in the npm tarball
+```
+
+### Publishing to npm
+1. Add the `NPM_TOKEN` secret to your GitHub repository (`Settings → Secrets and variables → Actions`) and push a semantic version tag (`git tag v1.0.0 && git push origin v1.0.0`) to publish automatically via `.github/workflows/publish.yml`.
+2. Or publish manually from your machine:
+   ```bash
+   npm login
+   npm publish --access public
+   ```
+
+---
+
+## Tool Reference (12 Tools)
+
+All tools accepting `owner` treat it as optional and fall back to `GITHUB_OWNER`. All tools return structured JSON in `content[0].text`, except `github_get_job_log` which returns tailed plain text.
+
+### 1. Pull Requests (`src/tools/pullRequests.ts`)
+
+| Tool | Parameters | Behavior & Output |
+| :--- | :--- | :--- |
+| `github_create_pull_request` | `repo`, `owner?`, `source_branch`, `target_branch`, `title`, `body?` | Creates a PR and returns `number`, `url`, `state`, `head`, and `base`. |
+| `github_get_pull_request` | `repo`, `owner?`, `pull_number` | Combines PR metadata (`state`, `mergeable`, `mergeable_state`) with CI `checks` (`name`, `status`, `conclusion`) for `head.sha`. |
+| `github_merge_pull_request` | `repo`, `owner?`, `pull_number`, `merge_method?` (`merge\|squash\|rebase`, default `merge`), `delete_source_branch?` (default `false`) | Merges the PR and, when `merged === true` and `delete_source_branch === true`, deletes `heads/<branch>` (skipping external forks). |
+
+### 2. GitHub Actions CI/CD (`src/tools/actions.ts`)
+
+| Tool | Parameters | Behavior & Output |
+| :--- | :--- | :--- |
+| `github_list_workflow_runs` | `repo`, `owner?`, `branch?`, `status?`, `per_page?` (default `10`, max `100`) | Lists workflow runs with `id`, `name`, `status`, `conclusion`, `branch`, `url`, and `created_at`. |
+| `github_get_workflow_run_detail` | `repo`, `owner?`, `run_id` | Lists jobs for a workflow run along with detailed `steps[]` (`number`, `name`, `status`, `conclusion`, timestamps). |
+| `github_get_job_log` | `repo`, `owner?`, `job_id`, `tail_lines?` (default `100`, max `5000`) | Downloads job logs as UTF-8 and returns the last `tail_lines` lines in plain text. |
+| `github_rerun_failed_jobs` | `repo`, `owner?`, `run_id` | Re-runs only failed or cancelled jobs in the workflow run. |
+
+### 3. Repository Context (`src/tools/repoContext.ts`)
+
+| Tool | Parameters | Behavior & Output |
+| :--- | :--- | :--- |
+| `github_get_repo_context` | `repo`, `owner?`, `include_issues?` (default `true`), `issue_limit?` (default `20`, max `100`) | Returns repository metadata (`full_name`, `html_url`, `clone_url`, `ssh_url`, `default_branch`) and optionally open issues (filtering out Pull Requests). |
+
+### 4. Provisioning / Blueprints (`src/tools/blueprints.ts`)
+
+| Tool | Parameters | Behavior & Output |
+| :--- | :--- | :--- |
+| `github_validate_blueprint` | `blueprint` | Validates the object against `BlueprintSchema` (Zod) and consistency rules (duplicates, missing label/milestone references, warnings). Returns `{ valid, errors[], warnings[] }`. |
+| `github_provision_project` | `blueprint`, `owner?`, `run_id?` | Idempotently executes all 8 steps in strict order and atomically persists progress after each step in `RUNS_DIR/{run_id}.json`. |
+| `github_get_provision_status` | `run_id?`, `repo?` | Reads overall status, per-step statuses, and evidence/errors by `run_id` or the latest run for `repo`. |
+| `github_retry_provision_step` | `run_id`, `step_name` | Loads `RUNS_DIR/{run_id}.json`, validates `step_name` is `failed` or `pending`, re-executes it idempotently, and updates the state file. |
+
+---
+
+## Blueprint Provisioning
+
+### Strict Idempotent Execution Order
+
+1. **`create_repo`**: If the repository exists (`200`), marks `completed` with `{ reused: true }`; on `404`, creates it under the authenticated user or organization (`createForAuthenticatedUser` / `createInOrg`).
+2. **`collaborators`**: Adds or updates collaborators with `pull`, `push`, or `admin` permission.
+3. **`labels`**: Creates missing labels or updates color/description when changed.
+4. **`milestones`**: Creates missing milestones matched by `title` (across both open and closed milestones).
+5. **`issues`**: Creates missing issues matched by `title` (excluding PRs and resolving milestone titles to numbers).
+6. **`base_files`**: Checks existence with `getContent`; creates only missing files (`404`) without overwriting existing ones. Executed before `branch_protection` to guarantee the branch exists and avoid `404`/`409`/`422` errors on protected branches.
+7. **`branch_protection`**: Applies `updateBranchProtection` to the configured branch(es).
+8. **`variables`**: Creates or updates GitHub Actions repository variables (`createRepoVariable` / `updateRepoVariable`).
+
+### Failure & Resume Policy
+- Provisioning uses a **fail-fast** policy: on the first failed step, execution stops, records the error in `RUNS_DIR/{run_id}.json`, and leaves subsequent steps in `pending`.
+- Once resolved, call `github_retry_provision_step` for the failed step or resume remaining pending steps by calling `github_provision_project` with the same `run_id`.
+
+### Example Blueprint
+
+```json
+{
+  "repo": {
+    "name": "my-service",
+    "description": "Backend service bootstrapped via blueprint",
+    "private": true,
+    "auto_init": true,
+    "has_issues": true
+  },
+  "collaborators": [
+    { "username": "dev-teammate", "permission": "push" }
+  ],
+  "labels": [
+    { "name": "bug", "color": "d73a4a", "description": "Reported bug" },
+    { "name": "feature", "color": "0e8a16", "description": "New feature" }
+  ],
+  "milestones": [
+    { "title": "MVP", "description": "First milestone", "state": "open" }
+  ],
+  "issues": [
+    {
+      "title": "Set up CI pipeline",
+      "body": "Add lint and test workflow",
+      "labels": ["feature"],
+      "milestone": "MVP"
+    }
+  ],
+  "base_files": [
+    {
+      "path": ".editorconfig",
+      "content": "root = true\n\n[*]\nindent_style = space\nindent_size = 2\n",
+      "message": "chore: add .editorconfig"
+    }
+  ],
+  "branch_protection": {
+    "branch": "main",
+    "enforce_admins": false,
+    "required_status_checks": {
+      "strict": true,
+      "contexts": ["ci"]
+    },
+    "required_pull_request_reviews": {
+      "dismiss_stale_reviews": true,
+      "required_approving_review_count": 1
+    },
+    "restrictions": null
+  },
+  "variables": [
+    { "name": "APP_ENV", "value": "staging" }
+  ]
+}
+```
+
+---
+
+## Project Architecture
+
+```text
+.
+├── package.json
+├── tsconfig.json
+├── LICENSE
+├── README.md
+├── .github/
+│   └── workflows/
+│       ├── ci.yml              # Typecheck, tests, and build on Node 20/22/24
+│       └── publish.yml         # Automated npm publish on v* tags
+├── docs/
+│   └── SDD.md                  # Software Design Document
+├── src/
+│   ├── index.ts                # CLI entrypoint: env validation, tool registration, stdio transport
+│   ├── helpers.ts              # Owner resolution, response formatting, error extraction
+│   ├── state.ts                # Atomic JSON state persistence in RUNS_DIR/{run_id}.json
+│   ├── schemas/
+│   │   └── blueprint.ts        # Zod BlueprintSchema and consistency validator
+│   └── tools/
+│       ├── pullRequests.ts     # Category 1 (3 tools)
+│       ├── actions.ts          # Category 2 (4 tools)
+│       ├── repoContext.ts      # Category 3 (1 tool)
+│       └── blueprints.ts       # Category 4 (4 tools)
+└── tests/
+    └── mcp.test.ts             # Unit and MCP integration test suite
+```
+
+---
+
+## Operational & Error Handling Guarantees
+
+- **Clean `stdio` transport**: Zero `console.log()` calls exist in server code; all diagnostic output goes exclusively to `console.error()`.
+- **Crash-free error responses**: All Octokit and validation errors are caught and returned as `{ isError: true, content: [{ type: "text", text: "{\"error\": ..., \"status\": ...}" }] }` without terminating the MCP server process.
+
+---
+
+## License
+
+[MIT](./LICENSE)

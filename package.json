@@ -1,0 +1,58 @@
+{
+  "name": "octoforge-mcp",
+  "version": "1.0.0",
+  "description": "Model Context Protocol (MCP) server for GitHub operations and idempotent blueprint provisioning",
+  "type": "module",
+  "license": "MIT",
+  "author": "Aldair Borbonio",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AldairBL/octoforge-mcp-server.git"
+  },
+  "homepage": "https://github.com/AldairBL/octoforge-mcp-server#readme",
+  "bugs": {
+    "url": "https://github.com/AldairBL/octoforge-mcp-server/issues"
+  },
+  "main": "./dist/index.js",
+  "bin": {
+    "octoforge-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "github",
+    "octokit",
+    "github-actions",
+    "blueprint",
+    "ai-agent",
+    "cli"
+  ],
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "tsc && node -e \"require('node:fs').chmodSync('dist/index.js', 0o755)\"",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run clean && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.25.1",
+    "@octokit/rest": "^21.1.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
