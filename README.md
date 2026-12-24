@@ -6,10 +6,10 @@ A secure, idempotent **Model Context Protocol (MCP)** server over `stdio` writte
 
 ## Purpose & Scope
 
-`octoforge-mcp` exposes **exactly 12 focused tools** organized into 4 functional categories to automate GitHub engineering workflows safely, predictably, and idempotently.
+`octoforge-mcp` exposes **exactly 15 focused tools** organized into 5 functional categories to automate GitHub engineering workflows safely, predictably, and idempotently.
 
 ### Explicitly Out of Scope
-- Direct Git or manual branch operations (`push`, manual branch creation/deletion, reading arbitrary repository files).
+- Force-pushing, manual branch deletion outside PR merge, or reading arbitrary single repository files.
 - Commenting on, approving, or requesting changes on Pull Requests.
 - Triggering manual workflows (`workflow_dispatch`). Only re-running failed or cancelled jobs is permitted.
 
@@ -39,7 +39,7 @@ A secure, idempotent **Model Context Protocol (MCP)** server over `stdio` writte
 
 ## Installation in Any MCP Agent (No Repo Clone Required)
 
-> **Important:** Running `npm install octoforge-mcp` only downloads the package into `node_modules/` — it does **not** register the server in your AI agent. Use the built-in installer below (or your agent's native command), then restart or open a new session so the agent loads the 12 tools.
+> **Important:** Running `npm install octoforge-mcp` only downloads the package into `node_modules/` — it does **not** register the server in your AI agent. Use the built-in installer below (or your agent's native command), then restart or open a new session so the agent loads the 15 tools.
 
 ### Quick Auto-Install (Single Universal Command)
 
@@ -202,7 +202,7 @@ npm test           # Test suite (tests/mcp.test.ts)
 
 ---
 
-## Tool Reference (12 Tools)
+## Tool Reference (15 Tools)
 
 All tools accepting `owner` treat it as optional and fall back to `GITHUB_OWNER`. All tools return structured JSON in `content[0].text`, except `github_get_job_log` which returns tailed plain text.
 
@@ -227,6 +227,7 @@ All tools accepting `owner` treat it as optional and fall back to `GITHUB_OWNER`
 
 | Tool | Parameters | Behavior & Output |
 | :--- | :--- | :--- |
+| `github_list_repositories` | `owner?`, `visibility?` (`all\|public\|private`, default `all`), `sort?` (`updated\|created\|pushed\|full_name`, default `updated`), `per_page?` (default `30`, max `100`), `page?` (default `1`) | Lists repositories for the authenticated user (including private) or a specific user/org with URLs, visibility, `default_branch`, language, and timestamps. |
 | `github_get_repo_context` | `repo`, `owner?`, `include_issues?` (default `true`), `issue_limit?` (default `20`, max `100`) | Returns repository metadata (`full_name`, `html_url`, `clone_url`, `ssh_url`, `default_branch`) and optionally open issues (filtering out Pull Requests). |
 
 ### 4. Provisioning / Blueprints (`src/tools/blueprints.ts`)
@@ -237,6 +238,13 @@ All tools accepting `owner` treat it as optional and fall back to `GITHUB_OWNER`
 | `github_provision_project` | `blueprint`, `owner?`, `run_id?` | Idempotently executes all 8 steps in strict order and atomically persists progress after each step in `RUNS_DIR/{run_id}.json`. |
 | `github_get_provision_status` | `run_id?`, `repo?` | Reads overall status, per-step statuses, and evidence/errors by `run_id` or the latest run for `repo`. |
 | `github_retry_provision_step` | `run_id`, `step_name` | Loads `RUNS_DIR/{run_id}.json`, validates `step_name` is `failed` or `pending`, re-executes it idempotently, and updates the state file. |
+
+### 5. Remote Branches & Commits (`src/tools/gitOps.ts`)
+
+| Tool | Parameters | Behavior & Output |
+| :--- | :--- | :--- |
+| `github_create_branch` | `repo`, `owner?`, `branch`, `from_branch?` | Creates a new remote branch from `from_branch` (defaults to the repo's `default_branch`) via the GitHub Git Data API. |
+| `github_commit_files` | `repo`, `owner?`, `branch`, `message`, `files[]` (`{ path, content?, encoding?, delete? }`), `allow_default_branch?` (default `false`), `create_branch_if_missing?` (default `false`), `from_branch?` | Creates an atomic multi-file commit (add, update, and/or delete files) and updates the remote branch directly via GitHub API (`force: false`, no local git clone or SSH needed). Blocks direct commits to `default_branch` unless `allow_default_branch: true`. |
 
 ---
 
@@ -330,6 +338,7 @@ All tools accepting `owner` treat it as optional and fall back to `GITHUB_OWNER`
 │   └── SDD.md                  # Software Design Document
 ├── src/
 │   ├── index.ts                # CLI entrypoint: env validation, tool registration, stdio transport
+│   ├── install.ts              # Universal one-command MCP installer for AI agents
 │   ├── helpers.ts              # Owner resolution, response formatting, error extraction
 │   ├── state.ts                # Atomic JSON state persistence in RUNS_DIR/{run_id}.json
 │   ├── schemas/
@@ -337,10 +346,12 @@ All tools accepting `owner` treat it as optional and fall back to `GITHUB_OWNER`
 │   └── tools/
 │       ├── pullRequests.ts     # Category 1 (3 tools)
 │       ├── actions.ts          # Category 2 (4 tools)
-│       ├── repoContext.ts      # Category 3 (1 tool)
-│       └── blueprints.ts       # Category 4 (4 tools)
+│       ├── repoContext.ts      # Category 3 (2 tools)
+│       ├── blueprints.ts       # Category 4 (4 tools)
+│       └── gitOps.ts           # Category 5 (2 tools)
 └── tests/
-    └── mcp.test.ts             # Unit and MCP integration test suite
+    ├── mcp.test.ts             # Unit and MCP server integration tests
+    └── install.test.ts         # Installer CLI unit tests
 ```
 
 ---

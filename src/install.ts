@@ -746,7 +746,7 @@ export async function runInstallCli(
 
   if (!opts.dryRun) {
     deps.log(
-      `\nDone! Restart your agent or open a new session to start using octoforge-mcp's 12 GitHub tools.`
+      `\nDone! Restart your agent or open a new session to start using octoforge-mcp's 15 GitHub tools.`
     );
   }
   return 0;

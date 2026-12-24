@@ -2,11 +2,11 @@
 
 ## 1. Objective & Scope
 
-Build a **Model Context Protocol (MCP)** server over `stdio` transport in TypeScript that exposes **exactly 12 tools** grouped into 4 functional categories to operate GitHub repositories, Pull Requests, GitHub Actions, and idempotent Blueprint-driven project provisioning.
+Build a **Model Context Protocol (MCP)** server over `stdio` transport in TypeScript that exposes **exactly 15 tools** grouped into 5 functional categories to operate GitHub repositories, Pull Requests, GitHub Actions, remote Git branches/commits (via GitHub Git Data API), and idempotent Blueprint-driven project provisioning.
 
 ### Out of Scope (Explicitly Prohibited)
 
-* Direct Git or manual branch operations (`push`, manually creating/deleting branches, reading arbitrary single files from a repo).
+* Force-pushing, manual branch deletion outside PR merge, or arbitrary file reads.
 * Commenting on, requesting changes on, or approving Pull Requests.
 * Triggering new manual workflows (`workflow_dispatch`). Only re-running failed or cancelled jobs is allowed.
 
@@ -44,13 +44,14 @@ octoforge-mcp/
     └── tools/
         ├── pullRequests.ts    # Category 1 (3 tools)
         ├── actions.ts         # Category 2 (4 tools)
-        ├── repoContext.ts     # Category 3 (1 tool)
-        └── blueprints.ts      # Category 4 (4 tools)
+        ├── repoContext.ts     # Category 3 (2 tools)
+        ├── blueprints.ts      # Category 4 (4 tools)
+        └── gitOps.ts          # Category 5 (2 tools)
 ```
 
 ---
 
-## 4. Tool Contract (12 Tools)
+## 4. Tool Contract (15 Tools)
 
 All `owner` parameters are optional and fall back to `process.env.GITHUB_OWNER`. All tool responses are returned as `{ content: [{ type: "text", text: JSON.stringify(payload, null, 2) }] }` (except `github_get_job_log`, which returns plain text).
 
@@ -75,6 +76,7 @@ All `owner` parameters are optional and fall back to `process.env.GITHUB_OWNER`.
 
 | Tool | Inputs (Zod) | Behavior & Output |
 | :--- | :--- | :--- |
+| `github_list_repositories` | `owner?`, `visibility?` (`all\|public\|private`), `sort?` (`updated\|created\|pushed\|full_name`), `per_page` (default `30`), `page` (default `1`) | Lists repositories for the authenticated user (including private) or a specific user/org. Returns repository summaries with URLs, visibility, `default_branch`, and timestamps. |
 | `github_get_repo_context` | `repo`, `owner?`, `include_issues` (default `true`), `issue_limit` (default `20`) | `repos.get` + optionally `issues.listForRepo` (`state: "open"`), filtering `!i.pull_request`. Returns URLs (`html_url`, `clone_url`, `ssh_url`), `default_branch`, and `open_issues[]`. |
 
 ### Category 4: Provisioning / Blueprints (`src/tools/blueprints.ts`)
@@ -85,6 +87,13 @@ All `owner` parameters are optional and fall back to `process.env.GITHUB_OWNER`.
 | `github_provision_project` | `blueprint` (object), `owner?`, `run_id?` | **Idempotently** executes all steps in strict order and persists progress after each step in `RUNS_DIR/{run_id}.json`. |
 | `github_get_provision_status` | `run_id?`, `repo?` | Reads state from `RUNS_DIR` by `run_id` or the latest run associated with `repo`. Returns overall status, step table, and evidence/errors. |
 | `github_retry_provision_step` | `run_id`, `step_name` | Loads blueprint and state from `RUNS_DIR/{run_id}.json`, verifies `step_name` is `failed` (or `pending`), re-executes it idempotently, and updates the state file. |
+
+### Category 5: Remote Branches & Commits (`src/tools/gitOps.ts`)
+
+| Tool | Inputs (Zod) | Behavior & Output |
+| :--- | :--- | :--- |
+| `github_create_branch` | `repo`, `owner?`, `branch`, `from_branch?` | Resolves `from_branch` (defaults to repo `default_branch`), reads its ref SHA via `git.getRef`, and creates `refs/heads/{branch}` via `git.createRef`. |
+| `github_commit_files` | `repo`, `owner?`, `branch`, `message`, `files[]` (`{ path, content?, encoding?, delete? }`), `allow_default_branch` (default `false`), `create_branch_if_missing` (default `false`), `from_branch?` | Atomic multi-file commit via GitHub Git Data API (`createBlob` → `createTree` → `createCommit` → `updateRef`/`createRef` with `force: false`). Blocks direct commits to `default_branch` unless `allow_default_branch: true`. |
 
 ---
 
@@ -118,5 +127,5 @@ Steps in strict order:
 ## 7. Acceptance Criteria
 
 1. `npx tsc --noEmit` passes with zero errors.
-2. The server boots via `npx tsx src/index.ts` (and via compiled CLI `dist/index.js`) and exposes exactly the 12 declared tools.
+2. The server boots via `npx tsx src/index.ts` (and via compiled CLI `dist/index.js`) and exposes exactly the 15 declared tools.
 3. Every step of `github_provision_project` can run twice in a row against the same repository without duplicating labels, milestones, issues, files, or variables, and without failing.

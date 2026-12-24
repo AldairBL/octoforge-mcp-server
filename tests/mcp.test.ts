@@ -16,11 +16,14 @@ const EXPECTED_TOOLS = [
   "github_get_workflow_run_detail",
   "github_get_job_log",
   "github_rerun_failed_jobs",
+  "github_list_repositories",
   "github_get_repo_context",
   "github_validate_blueprint",
   "github_provision_project",
   "github_get_provision_status",
   "github_retry_provision_step",
+  "github_create_branch",
+  "github_commit_files",
 ].sort();
 
 class HttpError extends Error {
@@ -62,6 +65,8 @@ interface MockGitHubState {
       protectedBranches: Map<string, unknown>;
       variables: Map<string, { name: string; value: string }>;
       deletedRefs: string[];
+      refs?: Map<string, string>;
+      lastTreeEntries?: Array<{ path: string; sha: string | null }>;
     }
   >;
   failOnceOnStep?: string;
@@ -96,6 +101,47 @@ function createMockOctokit(state: MockGitHubState): Octokit {
       get: async ({ owner, repo }: { owner: string; repo: string }) => {
         const r = getRepoOrThrow(owner, repo);
         return { data: r };
+      },
+      listForAuthenticatedUser: async ({
+        visibility = "all",
+      }: {
+        visibility?: string;
+      }) => {
+        const prefix = `${state.authUser}/`;
+        const items = Array.from(state.repos.values())
+          .filter((r) => r.full_name.startsWith(prefix))
+          .filter((r) => {
+            if (visibility === "public") return !r.private;
+            if (visibility === "private") return r.private;
+            return true;
+          })
+          .map((r) => ({ ...r, name: r.full_name.split("/")[1] ?? r.full_name }));
+        return { data: items };
+      },
+      listForOrg: async ({
+        org,
+        type = "all",
+      }: {
+        org: string;
+        type?: string;
+      }) => {
+        const prefix = `${org}/`;
+        const items = Array.from(state.repos.values())
+          .filter((r) => r.full_name.startsWith(prefix))
+          .filter((r) => {
+            if (type === "public") return !r.private;
+            if (type === "private") return r.private;
+            return true;
+          })
+          .map((r) => ({ ...r, name: r.full_name.split("/")[1] ?? r.full_name }));
+        return { data: items };
+      },
+      listForUser: async ({ username }: { username: string }) => {
+        const prefix = `${username}/`;
+        const items = Array.from(state.repos.values())
+          .filter((r) => r.full_name.startsWith(prefix))
+          .map((r) => ({ ...r, name: r.full_name.split("/")[1] ?? r.full_name }));
+        return { data: items };
       },
       createForAuthenticatedUser: async (params: {
         name: string;
@@ -491,6 +537,93 @@ function createMockOctokit(state: MockGitHubState): Octokit {
       }),
     },
     git: {
+      getRef: async ({
+        owner,
+        repo,
+        ref,
+      }: {
+        owner: string;
+        repo: string;
+        ref: string;
+      }) => {
+        const r = getRepoOrThrow(owner, repo);
+        const refs = r.refs ?? new Map([["heads/main", "base-commit-sha-1"]]);
+        r.refs = refs;
+        const sha = refs.get(ref);
+        if (!sha) throw new HttpError(404, `Ref ${ref} not found`);
+        return { data: { ref: `refs/${ref}`, object: { sha } } };
+      },
+      createRef: async ({
+        owner,
+        repo,
+        ref,
+        sha,
+      }: {
+        owner: string;
+        repo: string;
+        ref: string;
+        sha: string;
+      }) => {
+        const r = getRepoOrThrow(owner, repo);
+        const refs = r.refs ?? new Map([["heads/main", "base-commit-sha-1"]]);
+        r.refs = refs;
+        const normalized = ref.replace(/^refs\//, "");
+        if (refs.has(normalized)) {
+          throw new HttpError(422, "Reference already exists");
+        }
+        refs.set(normalized, sha);
+        return { data: { ref, object: { sha } } };
+      },
+      updateRef: async ({
+        owner,
+        repo,
+        ref,
+        sha,
+      }: {
+        owner: string;
+        repo: string;
+        ref: string;
+        sha: string;
+      }) => {
+        const r = getRepoOrThrow(owner, repo);
+        const refs = r.refs ?? new Map([["heads/main", "base-commit-sha-1"]]);
+        r.refs = refs;
+        refs.set(ref, sha);
+        return { data: { ref: `refs/${ref}`, object: { sha } } };
+      },
+      getCommit: async ({ commit_sha }: { commit_sha: string }) => ({
+        data: { sha: commit_sha, tree: { sha: `tree-of-${commit_sha}` } },
+      }),
+      createBlob: async ({ content }: { content: string }) => ({
+        data: { sha: `blob-${Buffer.from(content).length}` },
+      }),
+      createTree: async ({
+        owner,
+        repo,
+        tree,
+      }: {
+        owner: string;
+        repo: string;
+        tree: Array<{ path: string; sha: string | null }>;
+      }) => {
+        const r = getRepoOrThrow(owner, repo);
+        r.lastTreeEntries = tree;
+        return { data: { sha: "new-tree-sha-1" } };
+      },
+      createCommit: async ({
+        owner,
+        repo,
+        message,
+      }: {
+        owner: string;
+        repo: string;
+        message: string;
+      }) => ({
+        data: {
+          sha: `commit-${message.length}`,
+          html_url: `https://github.com/${owner}/${repo}/commit/commit-${message.length}`,
+        },
+      }),
       deleteRef: async ({
         owner,
         repo,
@@ -532,7 +665,7 @@ function getText(result: Awaited<ReturnType<Client["callTool"]>>): string {
 }
 
 describe("octoforge-mcp server", () => {
-  it("exposes exactly the 12 specified tools", async () => {
+  it("exposes exactly the 15 specified tools", async () => {
     const runsDir = await mkdtemp(path.join(os.tmpdir(), "octoforge-mcp-test-"));
     try {
       const { client } = await setupClient(
@@ -541,7 +674,7 @@ describe("octoforge-mcp server", () => {
       );
       const { tools } = await client.listTools();
       const names = tools.map((t) => t.name).sort();
-      assert.equal(names.length, 12);
+      assert.equal(names.length, 15);
       assert.deepEqual(names, EXPECTED_TOOLS);
     } finally {
       await rm(runsDir, { recursive: true, force: true });
@@ -827,6 +960,208 @@ describe("octoforge-mcp server", () => {
       assert.equal(errRes.isError, true);
       const errData = JSON.parse(getText(errRes));
       assert.equal(errData.status, 404);
+    } finally {
+      await rm(runsDir, { recursive: true, force: true });
+    }
+  });
+
+  it("lists repositories for authenticated user and organizations with visibility filters", async () => {
+    const runsDir = await mkdtemp(path.join(os.tmpdir(), "octoforge-list-repos-"));
+    const baseFields = {
+      description: null,
+      default_branch: "main",
+      collaborators: new Map(),
+      labels: new Map(),
+      milestones: [],
+      issues: [],
+      files: new Map(),
+      protectedBranches: new Map(),
+      variables: new Map(),
+      deletedRefs: [],
+    };
+    const mockState: MockGitHubState = {
+      authUser: "octocat",
+      orgs: new Set(["acme-org"]),
+      repos: new Map([
+        [
+          "octocat/public-app",
+          {
+            ...baseFields,
+            full_name: "octocat/public-app",
+            private: false,
+            html_url: "https://github.com/octocat/public-app",
+            clone_url: "https://github.com/octocat/public-app.git",
+            ssh_url: "git@github.com:octocat/public-app.git",
+          },
+        ],
+        [
+          "octocat/secret-app",
+          {
+            ...baseFields,
+            full_name: "octocat/secret-app",
+            private: true,
+            html_url: "https://github.com/octocat/secret-app",
+            clone_url: "https://github.com/octocat/secret-app.git",
+            ssh_url: "git@github.com:octocat/secret-app.git",
+          },
+        ],
+        [
+          "acme-org/org-service",
+          {
+            ...baseFields,
+            full_name: "acme-org/org-service",
+            private: true,
+            html_url: "https://github.com/acme-org/org-service",
+            clone_url: "https://github.com/acme-org/org-service.git",
+            ssh_url: "git@github.com:acme-org/org-service.git",
+          },
+        ],
+      ]),
+    };
+
+    try {
+      const { client } = await setupClient(mockState, runsDir);
+
+      const allRes = await client.callTool({
+        name: "github_list_repositories",
+        arguments: {},
+      });
+      const allData = JSON.parse(getText(allRes));
+      assert.equal(allData.owner, "octocat");
+      assert.equal(allData.count, 2);
+
+      const privateRes = await client.callTool({
+        name: "github_list_repositories",
+        arguments: { visibility: "private" },
+      });
+      const privateData = JSON.parse(getText(privateRes));
+      assert.equal(privateData.count, 1);
+      assert.equal(privateData.repositories[0].name, "secret-app");
+
+      const orgRes = await client.callTool({
+        name: "github_list_repositories",
+        arguments: { owner: "acme-org" },
+      });
+      const orgData = JSON.parse(getText(orgRes));
+      assert.equal(orgData.owner, "acme-org");
+      assert.equal(orgData.count, 1);
+      assert.equal(orgData.repositories[0].full_name, "acme-org/org-service");
+    } finally {
+      await rm(runsDir, { recursive: true, force: true });
+    }
+  });
+
+  it("creates remote branches and commits files atomically while protecting default branch", async () => {
+    const runsDir = await mkdtemp(path.join(os.tmpdir(), "octoforge-gitops-"));
+    const mockState: MockGitHubState = {
+      authUser: "octocat",
+      orgs: new Set(),
+      repos: new Map([
+        [
+          "octocat/demo",
+          {
+            full_name: "octocat/demo",
+            description: "Demo",
+            private: false,
+            html_url: "https://github.com/octocat/demo",
+            clone_url: "https://github.com/octocat/demo.git",
+            ssh_url: "git@github.com:octocat/demo.git",
+            default_branch: "main",
+            collaborators: new Map(),
+            labels: new Map(),
+            milestones: [],
+            issues: [],
+            files: new Map(),
+            protectedBranches: new Map(),
+            variables: new Map(),
+            deletedRefs: [],
+            refs: new Map([["heads/main", "main-sha-0"]]),
+          },
+        ],
+      ]),
+    };
+
+    try {
+      const { client } = await setupClient(mockState, runsDir);
+
+      // 1. Create branch from default branch
+      const branchRes = await client.callTool({
+        name: "github_create_branch",
+        arguments: { repo: "demo", branch: "feat/remote-commit" },
+      });
+      assert.notEqual(branchRes.isError, true);
+      const branchData = JSON.parse(getText(branchRes));
+      assert.equal(branchData.branch, "feat/remote-commit");
+      assert.equal(branchData.from_branch, "main");
+      assert.equal(branchData.sha, "main-sha-0");
+
+      // 2. Direct commit to main is blocked by default
+      const blockedRes = await client.callTool({
+        name: "github_commit_files",
+        arguments: {
+          repo: "demo",
+          branch: "main",
+          message: "chore: direct commit",
+          files: [{ path: "README.md", content: "hi" }],
+        },
+      });
+      assert.equal(blockedRes.isError, true);
+      assert.match(getText(blockedRes), /Direct commits to the default branch/);
+
+      // 3. Atomic multi-file commit (add + delete) on feature branch succeeds
+      const commitRes = await client.callTool({
+        name: "github_commit_files",
+        arguments: {
+          repo: "demo",
+          branch: "feat/remote-commit",
+          message: "feat: add index and remove old file",
+          files: [
+            { path: "src/app.ts", content: "export const ok = true;\n" },
+            { path: "old.txt", delete: true },
+          ],
+        },
+      });
+      assert.notEqual(commitRes.isError, true);
+      const commitData = JSON.parse(getText(commitRes));
+      assert.equal(commitData.branch, "feat/remote-commit");
+      assert.equal(commitData.branch_created, false);
+      assert.deepEqual(commitData.files_updated, ["src/app.ts"]);
+      assert.deepEqual(commitData.files_deleted, ["old.txt"]);
+
+      const repoObj = mockState.repos.get("octocat/demo");
+      const deletedEntry = repoObj?.lastTreeEntries?.find(
+        (e) => e.path === "old.txt"
+      );
+      assert.equal(deletedEntry?.sha, null);
+
+      // 4. Commit with create_branch_if_missing=true creates branch automatically
+      const autoBranchRes = await client.callTool({
+        name: "github_commit_files",
+        arguments: {
+          repo: "demo",
+          branch: "feat/auto-created",
+          create_branch_if_missing: true,
+          message: "feat: bootstrap branch",
+          files: [{ path: "hello.txt", content: "world" }],
+        },
+      });
+      assert.notEqual(autoBranchRes.isError, true);
+      const autoBranchData = JSON.parse(getText(autoBranchRes));
+      assert.equal(autoBranchData.branch_created, true);
+      assert.ok(repoObj?.refs?.has("heads/feat/auto-created"));
+
+      // 5. Direct commit to main allowed when allow_default_branch=true
+      const allowedMainRes = await client.callTool({
+        name: "github_commit_files",
+        arguments: {
+          repo: "demo",
+          branch: "main",
+          allow_default_branch: true,
+          message: "docs: update readme",
+          files: [{ path: "README.md", content: "updated" }],
+        },
+      });
+      assert.notEqual(allowedMainRes.isError, true);
     } finally {
       await rm(runsDir, { recursive: true, force: true });
     }

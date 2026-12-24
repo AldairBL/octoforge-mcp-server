@@ -10,10 +10,11 @@ import type { AppConfig } from "./helpers.js";
 import { getInstallHelpText, runInstallCli } from "./install.js";
 import { registerActionTools } from "./tools/actions.js";
 import { registerBlueprintTools } from "./tools/blueprints.js";
+import { registerGitOpsTools } from "./tools/gitOps.js";
 import { registerPullRequestTools } from "./tools/pullRequests.js";
 import { registerRepoContextTools } from "./tools/repoContext.js";
 
-export const SERVER_VERSION = "1.1.1";
+export const SERVER_VERSION = "1.2.0";
 
 export function createGitHubMcpServer(
   octokit: Octokit,
@@ -28,6 +29,7 @@ export function createGitHubMcpServer(
   registerActionTools(server, octokit, config);
   registerRepoContextTools(server, octokit, config);
   registerBlueprintTools(server, octokit, config);
+  registerGitOpsTools(server, octokit, config);
 
   return server;
 }
