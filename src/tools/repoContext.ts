@@ -50,6 +50,12 @@ export function registerRepoContextTools(
     {
       description:
         "List GitHub repositories for the authenticated user or a specific owner/organization with visibility and sorting filters.",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       inputSchema: {
         owner: z
           .string()
@@ -161,6 +167,12 @@ export function registerRepoContextTools(
     {
       description:
         "Get repository metadata (URLs, default branch) and optionally open issues (excluding Pull Requests).",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z

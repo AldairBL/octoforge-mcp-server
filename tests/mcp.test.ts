@@ -26,6 +26,107 @@ const EXPECTED_TOOLS = [
   "github_commit_files",
 ].sort();
 
+const EXPECTED_TOOL_ANNOTATIONS: Record<
+  string,
+  {
+    readOnlyHint: boolean;
+    destructiveHint: boolean;
+    idempotentHint: boolean;
+    openWorldHint: boolean;
+  }
+> = {
+  github_create_pull_request: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: true,
+  },
+  github_get_pull_request: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  github_merge_pull_request: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: true,
+  },
+  github_list_workflow_runs: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  github_get_workflow_run_detail: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  github_get_job_log: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  github_rerun_failed_jobs: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: true,
+  },
+  github_list_repositories: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  github_get_repo_context: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  github_validate_blueprint: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  github_provision_project: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  github_get_provision_status: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  github_retry_provision_step: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
+  github_create_branch: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: true,
+  },
+  github_commit_files: {
+    readOnlyHint: false,
+    destructiveHint: true,
+    idempotentHint: false,
+    openWorldHint: true,
+  },
+};
+
 class HttpError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -676,6 +777,40 @@ describe("octoforge-mcp server", () => {
       const names = tools.map((t) => t.name).sort();
       assert.equal(names.length, 15);
       assert.deepEqual(names, EXPECTED_TOOLS);
+    } finally {
+      await rm(runsDir, { recursive: true, force: true });
+    }
+  });
+
+  it("declares all four required MCP ToolAnnotations hints on every tool", async () => {
+    const runsDir = await mkdtemp(path.join(os.tmpdir(), "octoforge-mcp-test-"));
+    try {
+      const { client } = await setupClient(
+        { authUser: "octocat", orgs: new Set(), repos: new Map() },
+        runsDir
+      );
+      const { tools } = await client.listTools();
+      assert.equal(tools.length, 15);
+
+      for (const tool of tools) {
+        const expected = EXPECTED_TOOL_ANNOTATIONS[tool.name];
+        assert.ok(expected, `Missing expected annotations entry for ${tool.name}`);
+        assert.ok(tool.annotations, `Tool ${tool.name} must define annotations`);
+        assert.equal(typeof tool.annotations.readOnlyHint, "boolean", `${tool.name}.readOnlyHint must be boolean`);
+        assert.equal(typeof tool.annotations.destructiveHint, "boolean", `${tool.name}.destructiveHint must be boolean`);
+        assert.equal(typeof tool.annotations.idempotentHint, "boolean", `${tool.name}.idempotentHint must be boolean`);
+        assert.equal(typeof tool.annotations.openWorldHint, "boolean", `${tool.name}.openWorldHint must be boolean`);
+        assert.deepEqual(
+          {
+            readOnlyHint: tool.annotations.readOnlyHint,
+            destructiveHint: tool.annotations.destructiveHint,
+            idempotentHint: tool.annotations.idempotentHint,
+            openWorldHint: tool.annotations.openWorldHint,
+          },
+          expected,
+          `Annotations mismatch for ${tool.name}`
+        );
+      }
     } finally {
       await rm(runsDir, { recursive: true, force: true });
     }

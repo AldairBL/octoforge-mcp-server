@@ -490,6 +490,12 @@ export function registerBlueprintTools(
     {
       description:
         "Validate a GitHub project blueprint against BlueprintSchema and consistency rules (duplicates, missing label/milestone references).",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       inputSchema: {
         blueprint: z
           .record(z.unknown())
@@ -515,6 +521,12 @@ export function registerBlueprintTools(
     {
       description:
         "Idempotently provision a GitHub repository and its resources in strict order, persisting progress after each step in RUNS_DIR/{run_id}.json.",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       inputSchema: {
         blueprint: z
           .record(z.unknown())
@@ -648,6 +660,12 @@ export function registerBlueprintTools(
     {
       description:
         "Read provisioning status from RUNS_DIR by run_id or the latest run associated with repo.",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       inputSchema: {
         run_id: z
           .string()
@@ -695,6 +713,12 @@ export function registerBlueprintTools(
     {
       description:
         "Re-execute a single failed or pending provisioning step idempotently from RUNS_DIR/{run_id}.json and update state.",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       inputSchema: {
         run_id: z.string().min(1).describe("Provisioning run ID"),
         step_name: z

@@ -58,6 +58,12 @@ export function registerGitOpsTools(
     {
       description:
         "Create a new remote branch in a GitHub repository from a base branch (defaults to the repository's default branch).",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z
@@ -115,6 +121,12 @@ export function registerGitOpsTools(
     {
       description:
         "Create an atomic multi-file commit (add, update, and/or delete files) and update a remote branch directly via the GitHub Git Data API (no local git clone or SSH required). Blocks direct commits to the default branch unless allow_default_branch is true.",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z

@@ -54,6 +54,12 @@ export function registerActionTools(
     {
       description:
         "List GitHub Actions workflow runs for a repository with optional branch and status filters.",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z
@@ -109,6 +115,12 @@ export function registerActionTools(
     {
       description:
         "Get detailed jobs and step execution statuses for a GitHub Actions workflow run.",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z
@@ -164,6 +176,12 @@ export function registerActionTools(
     {
       description:
         "Download logs for a specific GitHub Actions job and return the last tail_lines lines as plain text.",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z
@@ -209,6 +227,12 @@ export function registerActionTools(
     {
       description:
         "Re-run only the failed or cancelled jobs in a GitHub Actions workflow run.",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z

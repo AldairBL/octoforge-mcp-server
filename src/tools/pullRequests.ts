@@ -19,6 +19,12 @@ export function registerPullRequestTools(
     {
       description:
         "Create a new Pull Request in a GitHub repository from source_branch to target_branch.",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z
@@ -62,6 +68,12 @@ export function registerPullRequestTools(
     {
       description:
         "Get Pull Request details including mergeable status and CI check runs for the head commit.",
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z
@@ -119,6 +131,12 @@ export function registerPullRequestTools(
     {
       description:
         "Merge a Pull Request using merge, squash, or rebase, and optionally delete the source branch.",
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
       inputSchema: {
         repo: z.string().min(1).describe("Repository name"),
         owner: z
