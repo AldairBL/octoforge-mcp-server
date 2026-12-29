@@ -14,7 +14,7 @@ import { registerGitOpsTools } from "./tools/gitOps.js";
 import { registerPullRequestTools } from "./tools/pullRequests.js";
 import { registerRepoContextTools } from "./tools/repoContext.js";
 
-export const SERVER_VERSION = "1.2.1";
+export const SERVER_VERSION = "1.2.2";
 
 export function createGitHubMcpServer(
   octokit: Octokit,

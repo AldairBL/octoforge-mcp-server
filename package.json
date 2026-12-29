@@ -1,6 +1,7 @@
 {
   "name": "octoforge-mcp",
-  "version": "1.2.1",
+  "mcpName": "io.github.AldairBL/octoforge-mcp",
+  "version": "1.2.2",
   "description": "Model Context Protocol (MCP) server for GitHub operations and idempotent blueprint provisioning",
   "type": "module",
   "license": "MIT",

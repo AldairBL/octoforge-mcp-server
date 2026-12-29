@@ -1,0 +1,48 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AldairBL/octoforge-mcp",
+  "title": "OctoForge GitHub MCP",
+  "description": "Operate GitHub PRs, Actions CI/CD, atomic commits, and idempotent repo blueprints via 15 tools.",
+  "version": "1.2.2",
+  "websiteUrl": "https://github.com/AldairBL/octoforge-mcp-server#readme",
+  "repository": {
+    "url": "https://github.com/AldairBL/octoforge-mcp-server",
+    "source": "github",
+    "id": "1509313952"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "octoforge-mcp",
+      "version": "1.2.2",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "GITHUB_TOKEN",
+          "description": "GitHub Fine-grained Personal Access Token (PAT) with Actions, Administration, Contents, Issues, Pull requests, and Variables read/write permissions.",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "GITHUB_OWNER",
+          "description": "Default GitHub username or organization used when owner is omitted in tool calls.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "RUNS_DIR",
+          "description": "Local directory for atomic JSON persistence of blueprint provisioning runs (defaults to ~/.octoforge-mcp/runs).",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "filepath"
+        }
+      ]
+    }
+  ]
+}
