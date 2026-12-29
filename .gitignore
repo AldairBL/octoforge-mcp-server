@@ -3,3 +3,5 @@ runs/
 .env
 dist/
 .vscode/
+docs/SDD.md
+sdd-*.md

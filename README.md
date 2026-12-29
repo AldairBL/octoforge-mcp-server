@@ -1,49 +1,48 @@
 # `octoforge-mcp`
 
-A secure, idempotent **Model Context Protocol (MCP)** server over `stdio` written in TypeScript for operating GitHub repositories, Pull Requests, GitHub Actions CI/CD, and resumable blueprint-based project provisioning.
+[![npm version](https://img.shields.io/npm/v/octoforge-mcp?color=cb3837)](https://www.npmjs.com/package/octoforge-mcp)
+[![npm downloads](https://img.shields.io/npm/dm/octoforge-mcp)](https://www.npmjs.com/package/octoforge-mcp)
+[![CI](https://github.com/AldairBL/octoforge-mcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/AldairBL/octoforge-mcp-server/actions/workflows/ci.yml)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+
+**A focused, safe, and idempotent GitHub MCP server for AI coding agents — built around 15 high-signal tools instead of 50+ context-bloating endpoints.**
+
+Operate GitHub Pull Requests, Actions CI/CD, remote atomic commits, repository context, and **resumable 8-step blueprint provisioning** over `stdio` — with zero Docker required and one-command installation across Claude Code, Codex, Cursor, Windsurf, VS Code, Claude Desktop, and Google Antigravity.
 
 ---
 
-## Purpose & Scope
+## Why `octoforge-mcp`?
 
-`octoforge-mcp` exposes **exactly 15 focused tools** organized into 5 functional categories to automate GitHub engineering workflows safely, predictably, and idempotently.
+General-purpose GitHub MCP servers often expose dozens of overlapping endpoints that eat into your agent's context window and lack transactional multi-step workflows. `octoforge-mcp` is designed specifically for **predictable daily engineering and repository bootstrapping**:
 
-### Explicitly Out of Scope
-- Force-pushing, manual branch deletion outside PR merge, or reading arbitrary single repository files.
-- Commenting on, approving, or requesting changes on Pull Requests.
-- Triggering manual workflows (`workflow_dispatch`). Only re-running failed or cancelled jobs is permitted.
-
----
-
-## Requirements
-
-- **Node.js** 20+ (includes `npx`, ESM `"type": "module"`).
-- Your own **GitHub Fine-grained Personal Access Token (PAT)**.
-
-### Creating Your GitHub Fine-grained PAT
-
-1. Open **[GitHub → New Fine-grained Personal Access Token](https://github.com/settings/personal-access-tokens/new)** *(or go to GitHub `Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token`)*.
-2. Set **Resource owner** to your GitHub username or organization.
-3. Under **Repository access**, select **All repositories** *(required if you plan to create new repositories via Blueprints; choose "Only select repositories" if you only want to operate existing repos)*.
-4. Under **Permissions → Repository permissions**, add and set these 6 permissions to **`Read and write`** *(note: GitHub defaults newly added permissions to `Read-only` — make sure to switch each one to `Read and write`)*:
-   - **Actions:** `Read and write` *(workflow runs, job logs, re-run failed jobs)*
-   - **Administration:** `Read and write` *(repository creation, collaborators, branch protection)*
-   - **Contents:** `Read and write` *(base files and deleting source branches after merge)*
-   - **Issues:** `Read and write` *(issues, labels, milestones)*
-   - **Pull requests:** `Read and write` *(create, inspect, and merge PRs)*
-   - **Variables:** `Read and write` *(GitHub Actions repository variables)*
-   - **Metadata:** `Read-only` *(selected automatically)*
-5. Click **Generate token** and copy the `github_pat_...` token (it is only shown once).
+| Capability | `octoforge-mcp` | Generic GitHub MCP Servers |
+| :--- | :--- | :--- |
+| **Tool surface** | **Exactly 15 focused tools** (context-window friendly) | 40–80+ tools competing for prompt tokens |
+| **Idempotent repo provisioning** | **Built-in 8-step Blueprint engine** with local JSON checkpoints & single-step retry | Manual step-by-step prompting |
+| **Safety guardrails** | Blocks direct commits to `default_branch` by default, no force-push, no arbitrary PR approvals | Broad unrestricted write surface |
+| **MCP `ToolAnnotations`** | Explicit `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint` on all 15 tools | Often incomplete or omitted |
+| **Setup & runtime** | **Single `npx` command** auto-installs into 7 AI agents (Node.js 20+, no Docker) | Manual JSON editing or Docker runtime |
 
 ---
 
-## Installation in Any MCP Agent (No Repo Clone Required)
+## What You Can Ask Your Agent
 
-> **Important:** Running `npm install octoforge-mcp` only downloads the package into `node_modules/` — it does **not** register the server in your AI agent. Use the built-in installer below (or your agent's native command), then restart or open a new session so the agent loads the 15 tools.
+- **Provision a full repository idempotently:**
+  > *"Validate this blueprint and provision `my-service` with labels, milestones, initial issues, base files, branch protection on `main`, and Actions variables. If step 6 fails, retry only that step."*
+- **Debug failing CI without leaving your editor:**
+  > *"Check the latest failed workflow run on `my-repo`, pull the last 120 lines of the failing job log, explain the root cause, and re-run only the failed jobs once fixed."*
+- **Ship changes without a local clone:**
+  > *"Create branch `feat/add-healthcheck` from `main`, commit `src/health.ts` and `tests/health.test.ts` atomically, open a Pull Request, and verify its CI checks before squashing."*
 
-### Quick Auto-Install (Single Universal Command)
+---
 
-Install directly into one agent, multiple agents, or **all detected agents** on your machine using your own GitHub username/org. When run interactively, `GITHUB_TOKEN` is prompted securely with hidden input (not saved to shell history) and stored strictly locally in your agent's configuration:
+## Quick Start (1 Command, No Repo Clone Required)
+
+> **Requirements:** **Node.js 20+** and a **GitHub Fine-grained Personal Access Token (PAT)**.
+> *(Need a token? Expand the [step-by-step PAT guide](#creating-your-github-fine-grained-pat) below.)*
+
+Install directly into one agent, multiple agents, or **all detected agents** on your machine. When run interactively, `GITHUB_TOKEN` is prompted securely with hidden input (never saved to shell history) and stored strictly locally in your agent's configuration:
 
 ```bash
 # Auto-detect and install in all supported agents on your machine
@@ -61,15 +60,46 @@ npx -y octoforge-mcp@latest install --all --dry-run
 Supported agent names: `codex`, `claude-code` (`claude`), `antigravity` (`agy`), `vscode` (`code`), `claude-desktop`, `cursor`, `windsurf`.
 
 > For JSON-configured desktop apps (`claude-desktop`, `cursor`, `windsurf`), the installer performs an atomic merge that preserves existing MCP servers and sets `0600` permissions on POSIX systems.
+> Running `npm install octoforge-mcp` alone only downloads the package into `node_modules/` — always use the installer above or your agent's native command, then restart your agent.
 
-After installing, restart your agent (or open a new session) and test with a prompt such as:
+After installing, restart your agent (or open a new session) and test with:
 > *"Use `github_get_repo_context` on my repository `my-repo`."*
+
+<a id="creating-your-github-fine-grained-pat"></a>
+<details>
+<summary><strong>How to create your GitHub Fine-grained PAT (required permissions)</strong></summary>
+
+1. Open **[GitHub → New Fine-grained Personal Access Token](https://github.com/settings/personal-access-tokens/new)** *(or go to GitHub `Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token`)*.
+2. Set **Resource owner** to your GitHub username or organization.
+3. Under **Repository access**, select **All repositories** *(required if you plan to create new repositories via Blueprints; choose "Only select repositories" if you only want to operate existing repos)*.
+4. Under **Permissions → Repository permissions**, add and set these 6 permissions to **`Read and write`** *(note: GitHub defaults newly added permissions to `Read-only` — make sure to switch each one to `Read and write`)*:
+   - **Actions:** `Read and write` *(workflow runs, job logs, re-run failed jobs)*
+   - **Administration:** `Read and write` *(repository creation, collaborators, branch protection)*
+   - **Contents:** `Read and write` *(base files and deleting source branches after merge)*
+   - **Issues:** `Read and write` *(issues, labels, milestones)*
+   - **Pull requests:** `Read and write` *(create, inspect, and merge PRs)*
+   - **Variables:** `Read and write` *(GitHub Actions repository variables)*
+   - **Metadata:** `Read-only` *(selected automatically)*
+5. Click **Generate token** and copy the `github_pat_...` token (it is only shown once).
+
+</details>
 
 ---
 
-### Manual / Native Per-Agent Commands
+## Purpose & Safety Scope
 
-#### OpenAI Codex CLI
+`octoforge-mcp` exposes **exactly 15 focused tools** organized into 5 functional categories to automate GitHub engineering workflows safely, predictably, and idempotently.
+
+### Explicitly Out of Scope
+- Force-pushing, manual branch deletion outside PR merge, or reading arbitrary single repository files.
+- Commenting on, approving, or requesting changes on Pull Requests.
+- Triggering manual workflows (`workflow_dispatch`). Only re-running failed or cancelled jobs is permitted.
+
+---
+
+## Manual / Native Per-Agent Commands
+
+### OpenAI Codex CLI
 
 ```bash
 codex mcp add octoforge-mcp \
@@ -80,7 +110,7 @@ codex mcp add octoforge-mcp \
 
 Verify with `codex mcp list` and start a new Codex session.
 
-#### Claude Code
+### Claude Code
 
 ```bash
 claude mcp add octoforge-mcp -s user \
@@ -91,7 +121,7 @@ claude mcp add octoforge-mcp -s user \
 
 *(Use `-s local` instead of `-s user` to register only for the current project.)*
 
-#### Google Antigravity (`agy` CLI)
+### Google Antigravity (`agy` CLI)
 
 ```bash
 agy mcp add \
@@ -100,13 +130,13 @@ agy mcp add \
   octoforge-mcp -- npx -y octoforge-mcp
 ```
 
-#### VS Code / GitHub Copilot
+### VS Code / GitHub Copilot
 
 ```bash
 code --add-mcp '{"name":"octoforge-mcp","command":"npx","args":["-y","octoforge-mcp"],"env":{"GITHUB_TOKEN":"github_pat_...","GITHUB_OWNER":"your-user-or-org"}}'
 ```
 
-#### Claude Desktop, Cursor, and Windsurf (JSON Config)
+### Claude Desktop, Cursor, and Windsurf (JSON Config)
 
 Add the following entry to your agent's MCP configuration file, then restart the app:
 
@@ -204,7 +234,7 @@ npm test           # Test suite (tests/mcp.test.ts)
 
 ## Tool Reference (15 Tools)
 
-All tools accepting `owner` treat it as optional and fall back to `GITHUB_OWNER`. All tools return structured JSON in `content[0].text`, except `github_get_job_log` which returns tailed plain text.
+All 15 tools declare explicit MCP `ToolAnnotations` (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). All tools accepting `owner` treat it as optional and fall back to `GITHUB_OWNER`. All tools return structured JSON in `content[0].text`, except `github_get_job_log` which returns tailed plain text.
 
 ### 1. Pull Requests (`src/tools/pullRequests.ts`)
 
@@ -334,8 +364,6 @@ All tools accepting `owner` treat it as optional and fall back to `GITHUB_OWNER`
 │   └── workflows/
 │       ├── ci.yml              # Typecheck, tests, and build on Node 20/22/24
 │       └── publish.yml         # Automated npm publish on v* tags
-├── docs/
-│   └── SDD.md                  # Software Design Document
 ├── src/
 │   ├── index.ts                # CLI entrypoint: env validation, tool registration, stdio transport
 │   ├── install.ts              # Universal one-command MCP installer for AI agents
